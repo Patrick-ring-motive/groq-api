@@ -105,11 +105,9 @@ const encode = text =>
   Q(() => !isString(text) ? new Uint8Array(text) : undefined) ??
   _encode(stringify(text));
 
-
 // Paste this entire file into a Cloudflare Worker (module syntax).
 // Clients send their own Groq API key as Authorization: Bearer <key>.
 const API = "https://api.groq.com/openai/v1";
-
 
 export const modelLimits = new Map();
 
@@ -118,7 +116,7 @@ export function estimateTokens(body) {
 }
 
 const stupidCompact = messages => {
-  messages = [...messages??[]]?.toReversed?.()??[];
+  messages = [...messages ?? []]?.toReversed?.() ?? [];
   const roles = {};
   for (const message of messages) {
     try {
@@ -139,22 +137,22 @@ const stupidCompact = messages => {
 export function trimRequest(body, budget) {
   const result = structuredClone(body);
   result.messages = stupidCompact(result.messages);
-  if (estimateTokens(result) <= budget){
+  if (estimateTokens(result) <= budget) {
     return result;
   }
-  for(const message of result.messages) {
-    try{
+  for (const message of result.messages) {
+    try {
       const estimate = estimateTokens(result);
-      if(estimate <= budget) break;
-      if(/system|developer/.test(message.role)) continue;
-      if(!isString(message.content)) continue;
-      if(estimate - message.content.length > budget){
+      if (estimate <= budget) break;
+      if (/system|developer/.test(message.role)) continue;
+      if (!isString(message.content)) continue;
+      if (estimate - message.content.length > budget) {
         message.content = "[compacted]";
         continue;
-      }else{
+      } else {
         message.content = message.content.slice(0, message.content.length - (estimate - budget));
       }
-    }catch{}
+    } catch {}
   }
   return result;
 }
@@ -165,7 +163,7 @@ export default {
     const path = incoming.pathname.replace(/^\/v1\//, "/openai/v1/");
     const url = `https://api.groq.com${path}${incoming.search}`;
     if (request.method !== "POST" || path !== "/openai/v1/chat/completions" ||
-        !request.headers.has("authorization") || request.headers.has("content-encoding")) {
+      !request.headers.has("authorization") || request.headers.has("content-encoding")) {
       return fetch(new Request(url, request));
     }
 
@@ -179,12 +177,18 @@ export default {
       const body = JSON.parse(decode(raw));
       // Groq rejects `annotations` on messages; fold them into the content as text.
       if (body.messages?.some(m => m.annotations)) {
-        body.messages = body.messages.map(({ annotations, ...message }) => {
+        body.messages = body.messages.map(({
+          annotations,
+          ...message
+        }) => {
           if (!annotations) return message;
           const note = `Annotations: ${stringify(annotations)}`;
-          message.content = isArray(message.content)
-            ? [...message.content, { type: "text", text: note }]
-            : message.content ? `${message.content}\n\n${note}` : note;
+          message.content = isArray(message.content) ?
+            [...message.content, {
+              type: "text",
+              text: note
+            }] :
+            message.content ? `${message.content}\n\n${note}` : note;
           return message;
         });
         outgoing = encode(stringify(body)).buffer;
@@ -212,7 +216,10 @@ export default {
             method: "POST",
             body: JSON.stringify({
               model: body.model,
-              messages: [{ role: "user", content: "Hi" }],
+              messages: [{
+                role: "user",
+                content: "Hi"
+              }],
               max_completion_tokens: 1,
               stream: false,
             }),
@@ -220,7 +227,10 @@ export default {
           const tpm = Number(probe.headers.get("x-ratelimit-limit-tokens"));
           await probe.body?.cancel();
           if (probe.ok && metadata.context_window > 0 && tpm > 0) {
-            limits = { contextWindow: metadata.context_window, tpm };
+            limits = {
+              contextWindow: metadata.context_window,
+              tpm
+            };
             modelLimits.set(cacheKey, limits);
           }
         } else {
@@ -238,7 +248,7 @@ export default {
           }
         }
       }
-    } catch(e) {
+    } catch (e) {
       console.error(e);
     }
     // Keep upstream errors and streaming responses intact; never retry completion.
