@@ -183,8 +183,7 @@ export default {
         }) => {
           if (!annotations) return message;
           const note = `Annotations: ${stringify(annotations)}`;
-          message.content = isArray(message.content) ?
-            [...message.content, {
+          message.content = isArray(message.content) ? [...message.content, {
               type: "text",
               text: note
             }] :
